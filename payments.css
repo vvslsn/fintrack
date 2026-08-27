@@ -353,49 +353,6 @@ body {
 
 
 /* =========================================================
-   ADD PAYMENT
-========================================================= */
-
-.new-payment-button {
-
-    height: 32px;
-
-    padding:
-        0 13px;
-
-    display: flex;
-
-    align-items: center;
-
-    gap: 6px;
-
-    background: #286be2;
-
-    color: #fff;
-
-    border: none;
-
-    border-radius: 5px;
-
-    font-size: 9px;
-
-    cursor: pointer;
-}
-
-
-.new-payment-button:hover {
-
-    background: #1d5dcc;
-}
-
-
-.new-payment-button span {
-
-    font-size: 15px;
-}
-
-
-/* =========================================================
    SUMMARY CARDS
 ========================================================= */
 

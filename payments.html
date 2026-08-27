@@ -225,18 +225,6 @@
                 </div>
 
 
-                <button
-                    type="button"
-                    class="new-payment-button"
-                    onclick="openAddPaymentModal()">
-
-                    <span>
-                        +
-                    </span>
-
-                    Add Payment
-
-                </button>
 
 
             </div>
@@ -816,11 +804,16 @@
                     </label>
 
 
-                    <input
-                        type="text"
+                    <select
                         id="paymentMember"
-                        placeholder="Example: Rajesh Kumar"
-                        required>
+                        required
+                        disabled>
+
+                        <option value="">
+                            Select Chit Scheme First
+                        </option>
+
+                    </select>
 
                 </div>
 

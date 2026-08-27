@@ -471,6 +471,115 @@ function getCalculatedPaymentAmount(
     return normalPayment;
 }
 
+/* =========================================================
+   PAYMENT MEMBER SELECTION BY CHIT SCHEME
+
+   Only members who are actually enrolled in the selected
+   chit scheme are available when the admin records a payment.
+========================================================= */
+
+function getMemberSchemeMatch(member, scheme) {
+    if (!member || !scheme || !Array.isArray(member.schemes)) {
+        return [];
+    }
+
+    return member.schemes.filter(function (item) {
+        if (!item) return false;
+
+        const itemId = item.id ?? item.schemeId;
+        const schemeId = scheme.id ?? scheme._id ?? scheme.schemeId;
+
+        return (
+            (itemId != null && schemeId != null && String(itemId) === String(schemeId)) ||
+            String(item.name || item.schemeName || "").trim().toLowerCase() ===
+                String(scheme.name || "").trim().toLowerCase()
+        );
+    });
+}
+
+function populatePaymentMembers(selectedMemberName) {
+    const select = document.getElementById("paymentMember");
+    if (!select) return;
+
+    const schemeName = getValue("paymentScheme").trim();
+    const scheme = findPaymentSchemeByName(schemeName);
+    const members = getStoredMembersForPayments();
+    const previousValue = selectedMemberName ?? select.value;
+
+    select.innerHTML = `<option value="">Select Member</option>`;
+    select.disabled = true;
+
+    if (!scheme) {
+        select.innerHTML = `<option value="">Select Chit Scheme First</option>`;
+        populatePaymentTickets();
+        return;
+    }
+
+    const enrolledMembers = [];
+    const seen = new Set();
+
+    members.forEach(function (member) {
+        const entries = getMemberSchemeMatch(member, scheme);
+        if (!entries.length) return;
+
+        const memberKey = String(member.id ?? member._id ?? member.name ?? "").trim().toLowerCase();
+        if (seen.has(memberKey)) return;
+        seen.add(memberKey);
+
+        enrolledMembers.push({ member, entries });
+    });
+
+    enrolledMembers.sort(function (a, b) {
+        return String(a.member.name || "").localeCompare(String(b.member.name || ""));
+    });
+
+    if (!enrolledMembers.length) {
+        select.innerHTML = `<option value="">No members in this chit scheme</option>`;
+        select.disabled = true;
+        document.getElementById("paymentEmail")?.setAttribute("value", "");
+        populatePaymentTickets();
+        return;
+    }
+
+    enrolledMembers.forEach(function ({ member, entries }) {
+        const option = document.createElement("option");
+        option.value = member.name || "";
+
+        const tickets = entries.map(function (entry) {
+            return entry.ticket ?? entry.ticketNumber ?? entry.ticketNo;
+        }).filter(function (ticket) {
+            return ticket !== undefined && ticket !== null && String(ticket).trim() !== "";
+        });
+
+        option.textContent = tickets.length
+            ? `${member.name} • Ticket ${tickets.join(", ")}`
+            : member.name;
+
+        select.appendChild(option);
+    });
+
+    select.disabled = false;
+
+    if (previousValue && Array.from(select.options).some(function (option) {
+        return String(option.value).trim().toLowerCase() === String(previousValue).trim().toLowerCase();
+    })) {
+        select.value = previousValue;
+    }
+
+    updatePaymentMemberEmail();
+    populatePaymentTickets();
+}
+
+function updatePaymentMemberEmail() {
+    const emailInput = document.getElementById("paymentEmail");
+    if (!emailInput) return;
+
+    const memberName = getValue("paymentMember").trim();
+    const member = findPaymentMemberByName(memberName);
+
+    emailInput.value = member?.email || "";
+}
+
 function populatePaymentTickets() {
 
     const select =
@@ -633,6 +742,7 @@ document.addEventListener(
         syncAdminPayoutRecords();
 
         populateSchemeFilters();
+        populatePaymentMembers();
 
         /* FINTRACK_SCHEME_QUERY_PREFILL */
         (function () {
@@ -675,7 +785,37 @@ document.addEventListener(
 
         }
 
-        ["paymentMember", "paymentScheme", "paymentTicket", "paymentMonth"].forEach(function (id) {
+        const paymentSchemeElement = document.getElementById("paymentScheme");
+        if (paymentSchemeElement) {
+            paymentSchemeElement.addEventListener("input", function () {
+                populatePaymentMembers();
+                updatePaymentAmountFromBusinessRules();
+                updatePaymentDueDateFromBusinessRules();
+            });
+            paymentSchemeElement.addEventListener("change", function () {
+                populatePaymentMembers();
+                updatePaymentAmountFromBusinessRules();
+                updatePaymentDueDateFromBusinessRules();
+            });
+        }
+
+        const paymentMemberElement = document.getElementById("paymentMember");
+        if (paymentMemberElement) {
+            paymentMemberElement.addEventListener("input", function () {
+                updatePaymentMemberEmail();
+                populatePaymentTickets();
+                updatePaymentAmountFromBusinessRules();
+                updatePaymentDueDateFromBusinessRules();
+            });
+            paymentMemberElement.addEventListener("change", function () {
+                updatePaymentMemberEmail();
+                populatePaymentTickets();
+                updatePaymentAmountFromBusinessRules();
+                updatePaymentDueDateFromBusinessRules();
+            });
+        }
+
+        ["paymentTicket", "paymentMonth"].forEach(function (id) {
             const element = document.getElementById(id);
             if (element) {
                 element.addEventListener("input", function () {
@@ -2078,6 +2218,9 @@ function openAddPaymentModal() {
         form.reset();
 
     }
+
+    // Member list is dependent on the selected chit scheme.
+    populatePaymentMembers();
 
 
     if (paymentId) {
